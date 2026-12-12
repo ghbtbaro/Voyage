@@ -43,6 +43,8 @@ const f0 = n => Math.round(n).toLocaleString('fr-FR') + ' €';
 const f2 = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' €';
 // Une dépense garde la monnaie saisie (oc/oa) ; e.a reste son équivalent en euros, utilisé pour tous les budgets.
 const fmtLoc = (n, c) => (Math.round(n * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' ' + c;
+// Taux saisi « 1 € = k monnaie locale » ; en interne on garde r = euros par unité de monnaie locale (1/k), donc les anciennes données restent valides.
+const fmtRate = r => (Math.round(1 / r * 10000) / 10000).toLocaleString('fr-FR', { maximumFractionDigits: 4 });
 const isLoc = e => !!e.oc && e.oc !== 'EUR' && e.oa > 0;
 const money = (e, k = 1) => isLoc(e) ? { main: fmtLoc(e.oa * k, e.oc), sub: '≈ ' + f2(e.a * k) } : { main: f2(e.a * k), sub: '' };
 const moneyHtml = (e, k = 1, extra = '') => { const m = money(e, k); return `<div style="text-align:right;flex:none"><div class="mono" style="font-size:13px;font-weight:700;${extra}">${m.main}</div>${m.sub ? `<div class="meta mono">${m.sub}</div>` : ''}</div>`; };
@@ -173,7 +175,7 @@ const vAdd = V => {
   ${seg([['pre', 'Avant le voyage'], ['trip', 'Pendant le voyage']], s.phase, 'setPhase')}
   <div><label class="lbl" style="margin-bottom:5px">Montant</label><div class="row" style="gap:8px"><input class="input" type="text" inputmode="decimal" placeholder="0,00" value="${esc(s.amount)}" data-c="amount" style="flex:1;min-width:0;font-size:20px;font-weight:700">
     ${isTrip ? seg([['LOC', esc(al.c)], ['EUR', 'EUR']], s.cur, 'setCur', 'fit') : ''}</div>
-    <div class="meta" style="font-size:12px;margin-top:6px">${loc ? '≈ ' + f2(eur) + ' · 1 ' + esc(al.c) + ' = ' + String(al.r).replace('.', ',') + ' € (taux modifiable dans Plan)' : 'Montant en euros'}</div></div>
+    <div class="meta" style="font-size:12px;margin-top:6px">${loc ? '≈ ' + f2(eur) + ' · 1 € = ' + fmtRate(al.r) + ' ' + esc(al.c) + ' (taux modifiable dans Plan)' : 'Montant en euros'}</div></div>
   <div><label class="lbl">Catégorie</label><div class="catgrid">${cats.map(c => `<button type="button" class="cat ${s.cat === c.k ? 'on' : ''}" data-a="setCat" data-v="${esc(c.k)}">${svg(IC[c.k] || TAG, 18, 'currentColor')}<span>${esc(c.l)}</span></button>`).join('')}<button type="button" class="cat ${s.addingCat ? 'on' : ''}" style="border-style:dashed" data-a="toggleNewCat">${svg('M12 5v14M5 12h14', 18, 'currentColor')}<span>Nouvelle</span></button></div>
     ${s.addingCat ? `<div class="row" style="gap:8px;margin-top:10px"><input class="input" type="text" placeholder="Nom de la catégorie" value="${esc(s.newCat)}" data-c="newCat" style="flex:1;min-width:0"><button type="button" class="btn btn-sec" data-a="addInlineCat">Ajouter</button></div>` : ''}</div>
   ${isTrip ? `<div class="col" style="gap:16px"><div><label class="lbl">Date de la dépense (touchez pour ouvrir le calendrier)</label><input class="input" type="date" value="${V.dObj(addDay).toISOString().slice(0, 10)}" data-c="addDate" style="height:48px;font-size:16px;font-weight:700"><div class="meta" style="font-size:12px;margin-top:6px">${dt(addDay)} · Jour ${addDay}${(L.find(l => addDay >= l.s && addDay <= l.e) || {}).n ? ' · ' + esc(L.find(l => addDay >= l.s && addDay <= l.e).n) : ''}</div></div>
@@ -257,7 +259,7 @@ const vPlan = V => {
     <div class="field" style="margin-bottom:12px"><label>Pays / nom de l'étape</label><input class="input" type="text" value="${esc(sl.n)}" data-c="legName"></div>
     <div class="row sp" style="margin-bottom:10px"><span style="font-size:12px">Durée du séjour</span>${stepper('daysLess', 'daysMore', `<span style="width:64px;text-align:center;font-size:18px;font-weight:700">${sl.d}&nbsp;j</span>`)}</div>
     <div class="row sp"><span style="font-size:12px">Budget par jour</span>${stepper('budLess', 'budMore', `<input class="input" type="text" inputmode="numeric" value="${sl.b || ''}" data-c="daily" style="width:84px;text-align:center;font-size:18px;font-weight:700;padding:0 4px"><span style="font-size:12px">€</span>`)}</div>
-    <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:14px"><div class="field"><label>Monnaie</label><input class="input" type="text" maxlength="3" value="${esc(sl.c)}" data-c="legCode"></div><div class="field"><label>Taux : 1 ${esc(sl.c)} = ... €</label><input class="input" type="text" inputmode="decimal" value="${String(sl.r).replace('.', ',')}" data-c="legRate"></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:14px"><div class="field"><label>Monnaie</label><input class="input" type="text" maxlength="3" value="${esc(sl.c)}" data-c="legCode"></div><div class="field"><label>Taux : 1 € = ... ${esc(sl.c)}</label><input class="input" type="text" inputmode="decimal" value="${fmtRate(sl.r)}" data-c="legRate"></div></div>
     <div class="row sp" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--divider)"><span class="meta" style="font-size:12px">Budget de l'étape</span><span style="font-size:20px;font-weight:700">${f0(sl.tot)}</span></div>
     <div class="row" style="gap:8px;margin-top:14px"><button type="button" class="btn btn-sec" style="flex:1" data-a="addLeg">+ Ajouter une étape</button><button type="button" class="btn btn-ghost" data-a="delLeg">Supprimer</button></div></div></div>`;
 };
@@ -372,7 +374,7 @@ const C = {
   preBudget: v => set({ preBudget: num(v) }),
   daily: v => setLeg(curSel(), { b: num(v) }),
   legName: v => setLeg(curSel(), { n: v }), legCode: v => setLeg(curSel(), { c: v.toUpperCase().slice(0, 3) }),
-  legRate: v => { const r = parseFloat(v.replace(',', '.')); if (r > 0) setLeg(curSel(), { r }); else render(); },
+  legRate: v => { const k = parseFloat(v.replace(/\s/g, '').replace(',', '.')); if (k > 0) setLeg(curSel(), { r: 1 / k }); else render(); },
   newTrip: v => { S.newTrip = v; persist(); }, newPre: v => { S.newPre = v; persist(); },
   catName: (v, el) => { const list = el.dataset.kind === 'Trip' ? 'tripCats' : 'preCats'; set({ [list]: S[list].map(c => c.k === el.dataset.k ? { ...c, l: v } : c) }); },
 };
@@ -400,7 +402,7 @@ app.addEventListener('change', e => {
   if (el.dataset.c && C[el.dataset.c]) C[el.dataset.c](el.value, el);
 });
 render();
-const VERSION = 'v10'; // à garder aligné avec CACHE dans sw.js
+const VERSION = 'v11'; // à garder aligné avec CACHE dans sw.js
 if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   let reloaded = false;
